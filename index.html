@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffdf8">
+<title>Times tables trainer</title>
+<style>
+:root{
+  --bg:#fffdf8; --bg2:#fdf3e4; --ink:#1d1b18; --muted:#7a7368; --line:#e8e0d3;
+  --good:#15803d; --good-soft:#dcfce7; --good-line:#86efac;
+  --bad:#b91c1c;  --bad-soft:#fee2e2;  --bad-line:#fca5a5;
+  --amber:#f59e0b;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+  background-attachment:fixed;
+  color:var(--ink); min-height:100dvh;
+  font:400 18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:640px;margin:0 auto;padding:22px 20px max(32px,env(safe-area-inset-bottom))}
+h1{font-size:clamp(22px,5vw,30px);margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 20px;font-size:15px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 1px 2px rgba(60,40,20,.04)}
+button{font:inherit;cursor:pointer;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:14px 18px;transition:transform .1s, background .15s, border-color .15s}
+button:hover{border-color:#cfc5b5}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.primary:hover{background:#332e28;border-color:#332e28}
+.row{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.hint{color:var(--muted);font-size:14px;margin:14px 0 0}
+.hide{display:none!important}
+
+/* number chips */
+.label{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.chip{
+  padding:12px 0;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;
+  border-radius:12px;background:#fff;border:1px solid var(--line);font-size:17px;
+}
+.chip:hover{border-color:#cfc5b5}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.all{grid-column:span 2;font-size:15px}
+
+/* mode buttons */
+.modes{display:flex;flex-direction:column;gap:10px}
+.mode{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:14px 18px}
+.mode b{font-size:17px;letter-spacing:-.01em}
+.mode span{font-size:13px;color:var(--muted);line-height:1.3}
+.mode.primary span{color:rgba(255,255,255,.72)}
+
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600;font-size:15px}
+.tricks{margin:12px 0 0;padding:0;list-style:none;font-size:15px}
+.tricks li{padding:6px 0;border-bottom:1px dashed var(--line);display:flex;justify-content:space-between;gap:12px}
+.tricks li:last-child{border:0}
+.tricks b{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ---------- quiz ---------- */
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.prog{flex:1;height:10px;background:#efe7d8;border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#34d399,#16a34a);transition:width .45s cubic-bezier(.2,.8,.3,1)}
+.prog-text{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.icon{width:40px;height:40px;padding:0;display:grid;place-items:center;font-size:17px;border-radius:12px;background:#fff}
+
+.q{text-align:center;padding:22px 0 8px;position:relative}
+.expr{font-size:clamp(40px,13vw,60px);font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.expr span{color:var(--muted);font-weight:400;margin:0 .16em}
+.expr.enter{animation:enter .32s cubic-bezier(.2,.8,.3,1)}
+@keyframes enter{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+
+.pips{display:flex;gap:7px;justify-content:center;margin-top:6px;height:12px}
+.pips i{width:11px;height:11px;border-radius:99px;background:#e6ddcd;transition:background .2s, transform .2s}
+.pips i.on{background:var(--good);transform:scale(1.12)}
+.pips i.pop{animation:pip .4s ease}
+@keyframes pip{0%{transform:scale(.4)}60%{transform:scale(1.5)}100%{transform:scale(1.12)}}
+
+.answer-row{display:flex;gap:8px;align-items:stretch}
+.answer-row #answer{flex:1;min-width:0}
+.hintbtn{
+  width:58px;padding:0;font-size:22px;flex:0 0 auto;
+  background:#fff8e7;border-color:#efdcb4;border-radius:16px;
+}
+.hintbtn:active{background:#fdf0d2}
+.hintbtn:disabled{opacity:.3}
+
+#answer{
+  min-height:88px;display:flex;align-items:center;justify-content:center;
+  font-size:clamp(34px,10vw,46px);font-weight:700;letter-spacing:.02em;
+  padding:8px 12px;border:2px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  transition:border-color .15s, background .15s, color .15s;
+}
+#answer.empty::after{
+  content:"";width:3px;height:1.1em;background:#cfc5b5;border-radius:2px;
+  animation:blink 1.1s steps(1) infinite;
+}
+@keyframes blink{50%{opacity:0}}
+#answer.good{border-color:var(--good-line);background:var(--good-soft);color:var(--good);animation:pop .42s cubic-bezier(.2,.9,.3,1)}
+#answer.bad{border-color:var(--bad-line);background:var(--bad-soft);color:var(--bad);animation:shake .42s ease}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}18%{transform:translateX(-9px)}38%{transform:translateX(8px)}58%{transform:translateX(-5px)}78%{transform:translateX(3px)}}
+
+.feedback{
+  min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;margin-top:6px;text-align:center;
+}
+.feedback .main{font-size:22px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.feedback .hintline{font-size:13px;line-height:1.25;color:#9a6b1f;max-width:34ch;padding:0 4px}
+.feedback.good .main{color:var(--good);animation:enter .3s ease}
+.feedback.bad .main{color:var(--bad);animation:enter .3s ease}
+.feedback.bad{animation:enter .3s ease}
+.feedback.hinted .main{color:#b45309}
+.feedback.hinted .hintline{color:#8a6d3b}
+
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.pad button{
+  padding:16px 0;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+}
+.pad button:active{background:#f4eee3}
+.pad .ok{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pad .ok:active{background:#000}
+
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,120%);
+  background:#15803d;color:#fff;padding:12px 20px;border-radius:14px;font-weight:600;
+  box-shadow:0 8px 24px rgba(21,128,61,.28);transition:transform .35s cubic-bezier(.2,.9,.3,1);
+  z-index:50;pointer-events:none;font-size:16px;
+}
+.toast.show{transform:translate(-50%,0)}
+
+.fly{position:fixed;pointer-events:none;z-index:70;line-height:1;will-change:transform,opacity;
+     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji","Twemoji Mozilla",sans-serif}
+
+/* ---------- done ---------- */
+.done-head{text-align:center}
+.done-head .big{font-size:clamp(38px,11vw,52px);font-weight:700;margin:6px 0 0;font-variant-numeric:tabular-nums;color:var(--good)}
+.done-head .lbl{color:var(--muted);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0 0}
+.stat{background:#faf6ee;border:1px solid var(--line);border-radius:12px;padding:12px 10px;text-align:center}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.review{margin:16px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}
+.review li{background:#fdf1ec;border:1px solid #f3d3c5;color:#9a3412;border-radius:10px;padding:7px 12px;font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
+
+@media (min-width:520px){ .row{flex-direction:row} .row button{flex:1} }
+
+@media (max-height:760px){
+  .wrap{padding:10px 14px max(16px,env(safe-area-inset-bottom))}
+  .q{padding:8px 0 4px}
+  .expr{font-size:clamp(32px,11vw,48px)}
+  #answer{min-height:62px;font-size:34px}
+  .feedback{min-height:52px;margin-top:4px}
+  .feedback .main{font-size:19px}
+  .feedback .hintline{font-size:12px}
+  .pad{gap:6px}
+  .pad button{padding:11px 0;font-size:20px}
+  .pips{height:10px;margin-top:2px}
+  .pips i{width:9px;height:9px}
+  .topbar{margin-bottom:8px}
+}
+
+/* ---------- printable worksheet ---------- */
+#printable{display:none}
+@media print{
+  body{background:#fff;font-size:12pt}
+  .wrap,.toast,.fly{display:none}
+  #printable{display:block;padding:0 8mm}
+  @page{margin:14mm}
+}
+#printable h2{font-size:15pt;margin:0 0 2mm}
+#printable .meta{font-size:9pt;color:#666;margin:0 0 5mm}
+#ws-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm 8mm;font-size:12pt;font-variant-numeric:tabular-nums}
+#ws-grid div{border-bottom:1px dotted #bbb;padding:1.5mm 0}
+#ws-key{margin-top:8mm;font-size:9pt;color:#444;column-count:4;column-gap:8mm;border-top:1px solid #ddd;padding-top:3mm}
+#ws-key div{padding:.6mm 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ START ============ -->
+  <section id="start">
+    <h1 id="page-title">The 7× table</h1>
+    <p class="sub" id="page-sub">Pick a table, pick a mode.</p>
+
+    <div class="card">
+      <p class="label">Table</p>
+      <div class="chips" id="chips">
+        <button class="chip" data-table="1">1</button>
+        <button class="chip" data-table="2">2</button>
+        <button class="chip" data-table="3">3</button>
+        <button class="chip" data-table="4">4</button>
+        <button class="chip" data-table="5">5</button>
+        <button class="chip" data-table="6">6</button>
+        <button class="chip on" data-table="7">7</button>
+        <button class="chip" data-table="8">8</button>
+        <button class="chip" data-table="9">9</button>
+        <button class="chip" data-table="10">10</button>
+        <button class="chip all" data-table="all">All tables</button>
+      </div>
+
+      <p class="label" style="margin-top:20px">Mode</p>
+      <div class="modes">
+        <button class="mode primary" data-mode="full">
+          <b>Full</b><span id="m-full">10 facts · 3 right in a row each</span>
+        </button>
+        <button class="mode" data-mode="short">
+          <b>Short</b><span id="m-short">6 hard facts · 3 right in a row each</span>
+        </button>
+        <button class="mode" data-mode="flash">
+          <b>Flash</b><span id="m-flash">each fact once · score at the end</span>
+        </button>
+      </div>
+
+      <p class="hint">Wrong answers reset the fact and make it come back more often. Progress saves by itself. 💡 gives a hint — a hinted answer doesn't count.</p>
+
+      <details id="tricks-box">
+        <summary>The tricky ones</summary>
+        <ul class="tricks" id="tricks-list"></ul>
+        <p class="hint" id="tricks-note" style="margin-top:10px"></p>
+      </details>
+
+      <p class="hint"><a href="#" id="btn-print">Print a worksheet →</a></p>
+    </div>
+  </section>
+
+  <!-- ============ QUIZ ============ -->
+  <section id="quiz" class="hide">
+    <div class="card">
+      <div class="topbar">
+        <div class="prog"><div class="prog-fill" id="prog"></div></div>
+        <span class="prog-text" id="prog-text">0/10</span>
+        <button class="icon" id="sound" aria-label="Sound">🔊</button>
+      </div>
+
+      <div class="q">
+        <div class="expr" id="expr"><span id="q-a">7</span><span>×</span><span id="q-b">6</span><span>=</span></div>
+        <div class="pips" id="pips"><i></i><i></i><i></i></div>
+      </div>
+
+      <div class="answer-row">
+        <div id="answer" class="empty" role="textbox" aria-label="Answer"></div>
+        <button class="hintbtn" id="hint-btn" aria-label="Rodyti užuominą">💡</button>
+      </div>
+
+      <div class="feedback" id="feedback" aria-live="polite">
+        <span class="main" id="fb-main"></span>
+        <span class="hintline" id="fb-hint"></span>
+      </div>
+
+      <div class="pad">
+        <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+        <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+        <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+        <button data-key="back">⌫</button><button data-key="0">0</button><button data-key="ok" class="ok">✓</button>
+      </div>
+    </div>
+    <p class="hint" style="text-align:center"><a href="#" id="btn-quit">stop</a> &nbsp;·&nbsp; <a href="#" id="btn-reset">start over</a></p>
+  </section>
+
+  <!-- ============ DONE ============ -->
+  <section id="done" class="hide">
+    <div class="card">
+      <div class="done-head">
+        <p class="big" id="d-head">Done</p>
+        <p class="lbl" id="d-sub"></p>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="d-asked">0</b><span>questions</span></div>
+        <div class="stat"><b id="d-miss">0</b><span>slips</span></div>
+        <div class="stat"><b id="d-time">0s</b><span>time</span></div>
+      </div>
+      <p class="hint hide" id="d-review-wrap"><b>Facts that caught him out:</b></p>
+      <ul class="review" id="d-review"></ul>
+      <div class="row">
+        <button class="primary" id="btn-again">Play again</button>
+        <button id="btn-missed">Practise the tricky ones</button>
+        <button id="btn-home">Change table</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ============ PRINT ONLY ============ -->
+<section id="printable">
+  <h2 id="ws-title">Times table — practice sheet</h2>
+  <p class="meta">Name: ______________________ &nbsp;&nbsp; Date: ______________ &nbsp;&nbsp; Score: ______ / 30</p>
+  <div id="ws-grid"></div>
+  <div id="ws-key"></div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(s){ return document.querySelector(s); };
+  var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  var ALL_MULTS   = [1,2,3,4,5,6,7,8,9,10];
+  var SHORT_MULTS = [3,4,6,7,8,9];
+  var TARGET = 3;                       // right answers in a row needed (mastery modes)
+  var HOLD = { correct: 1000, mastered: 1600, wrong: 4000, flashRight: 750, flashWrong: 1900 };
+
+  function shuffle(a){
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* ---------------- sound ---------------- */
+  var audio = null, soundOn = true;
+
+  function tone(freq, delay, dur, type){
+    if (!soundOn) return;
+    try {
+      if (!audio){ audio = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (audio.state === "suspended"){ audio.resume(); }
+      var o = audio.createOscillator();
+      var g = audio.createGain();
+      o.type = type || "sine";
+      o.frequency.value = freq;
+      o.connect(g); g.connect(audio.destination);
+      var t = audio.currentTime + delay;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.14, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.start(t); o.stop(t + dur + 0.03);
+    } catch (e){ /* no audio, no problem */ }
+  }
+
+  function sndGood(){ tone(660, 0, .12); tone(990, .075, .16); }
+  function sndBad(){ tone(180, 0, .24, "triangle"); tone(150, .12, .2, "triangle"); }
+  function sndMastered(){ tone(784, 0, .1); tone(988, .08, .1); tone(1319, .16, .2); }
+
+  /* ---------------- flying emoji ---------------- */
+  var PARTY = ["🎉", "🥳", "🎈", "🎂", "🎁", "✨"];
+  var NOPE  = ["❌"];
+
+  function flyEmoji(x, y, set, n, spread, baseSize){
+    for (var i = 0; i < n; i++){
+      var s = document.createElement("span");
+      s.className = "fly";
+      s.textContent = set[i % set.length];
+      s.style.left = x + "px";
+      s.style.top = y + "px";
+      s.style.fontSize = (baseSize + Math.round(Math.random() * 14)) + "px";
+      document.body.appendChild(s);
+
+      var ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.15;
+      var dist = (spread || 80) * (0.55 + Math.random() * 0.9);
+      var dx = Math.cos(ang) * dist;
+      var dy = Math.sin(ang) * dist;
+      var rot = (Math.random() * 2 - 1) * 200;
+
+      var anim = s.animate([
+        { transform: "translate(-50%,-50%) scale(.35) rotate(0deg)", opacity: 0 },
+        { transform: "translate(calc(-50% + " + (dx * 0.62) + "px), calc(-50% + " + (dy * 0.62) + "px)) scale(1) rotate(" + (rot * 0.4) + "deg)", opacity: 1, offset: 0.14 },
+        { transform: "translate(calc(-50% + " + (dx * 1.1) + "px), calc(-50% + " + (dy * 1.1) + "px)) scale(1) rotate(" + (rot * 0.7) + "deg)", opacity: 1, offset: 0.42 },
+        { transform: "translate(calc(-50% + " + (dx * 1.35) + "px), calc(-50% + " + (dy + 210) + "px)) scale(.8) rotate(" + rot + "deg)", opacity: 0 }
+      ], { duration: 1200 + Math.random() * 600, easing: "cubic-bezier(.15,.75,.35,1)", fill: "forwards" });
+
+      anim.onfinish = function(node){ return function(){ node.remove(); }; }(s);
+    }
+  }
+
+  function burstFrom(el, n, spread, set, size, yPos){
+    var r = el.getBoundingClientRect();
+    var y = r.top + r.height * (yPos === undefined ? 0.5 : yPos);
+    flyEmoji(r.left + r.width / 2, y, set || PARTY, n, spread, size || 26);
+  }
+
+  /* ---------------- toast ---------------- */
+  var toastTimer = null;
+  function toast(msg){
+    var el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 1700);
+  }
+
+  /* ---------------- pick state ---------------- */
+  var pick = { tables: [7], mode: "full" };
+  var ALL_TABLES = [1,2,3,4,5,6,7,8,9,10];
+
+  function tableLabel(tables){
+    tables = tables.slice().sort(function(a, b){ return a - b; });
+    if (tables.length === 10) return "All tables";
+    if (tables.length === 1) return "The " + tables[0] + "× table";
+    if (tables.length === 2) return "The " + tables[0] + " & " + tables[1] + "× tables";
+    return tables.length + " tables: " + tables.join(", ");
+  }
+
+  var CAP = { full: 24, short: 16, flash: 30 };
+
+  function buildFacts(tables, mode){
+    function mk(p){ return { a: p[0], b: p[1], streak: 0, misses: 0, done: false }; }
+
+    var mults = (mode === "short") ? SHORT_MULTS : ALL_MULTS;
+    var pool = [];
+    tables.forEach(function(t){
+      mults.forEach(function(m){ pool.push([Number(t), m]); });
+    });
+
+    pool = shuffle(pool);
+    var cap = CAP[mode] || CAP.full;
+    if (pool.length > cap) pool = pool.slice(0, cap);
+    return pool.map(mk);
+  }
+
+  function factCount(tables, mode){
+    var mults = (mode === "short") ? SHORT_MULTS : ALL_MULTS;
+    var n = tables.length * mults.length;
+    return Math.min(n, CAP[mode] || CAP.full);
+  }
+
+  var state = null;
+  var KEY = "tt7.progress.v2";
+
+  /* ---------------- persistence ---------------- */
+  function saveState(){
+    if (!state) return;
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        v: 2,
+        tables: state.tables,
+        mode: state.mode,
+        facts: state.facts.map(function(f){
+          return { a: f.a, b: f.b, streak: f.streak, misses: f.misses || 0, done: !!f.done };
+        }),
+        asked: state.asked,
+        hits: state.hits,
+        slips: state.slips,
+        hints: state.hints,
+        elapsed: Math.round((Date.now() - state.t0) / 1000)
+      }));
+    } catch (e){}
+  }
+
+  function clearState(){
+    try { localStorage.removeItem(KEY); } catch (e){}
+  }
+
+  function restoreState(){
+    var raw;
+    try { raw = localStorage.getItem(KEY); } catch (e){ return false; }
+    // old key from the previous version
+    try { localStorage.removeItem("tt7.progress.v1"); } catch (e){}
+
+    if (!raw) return false;
+    var d;
+    try { d = JSON.parse(raw); } catch (e){ clearState(); return false; }
+    if (!d || !d.facts || !d.facts.length) return false;
+
+    var facts = d.facts.filter(function(f){
+      return f && typeof f.a === "number" && typeof f.b === "number";
+    }).map(function(f){
+      return { a: f.a, b: f.b, streak: Math.min(f.streak || 0, TARGET), misses: f.misses || 0, done: !!f.done };
+    });
+    if (!facts.length){ clearState(); return false; }
+
+    var doneCount = facts.filter(function(f){ return f.done; }).length;
+    if (doneCount >= facts.length){ clearState(); return false; }
+
+    var mode = d.mode || "full";
+
+    state = {
+      tables: Array.isArray(d.tables) && d.tables.length ? d.tables : [7],
+      mode: mode,
+      once: mode === "flash",
+      facts: facts,
+      total: facts.length,
+      mastered: doneCount,
+      current: null,
+      last: null,
+      buf: "",
+      locked: false,
+      hinted: false,
+      hints: d.hints || 0,
+      asked: d.asked || 0,
+      hits: d.hits || 0,
+      slips: d.slips || 0,
+      tricky: facts.filter(function(f){ return f.misses > 0; }),
+      t0: Date.now() - (d.elapsed || 0) * 1000
+    };
+
+    pick.tables = state.tables.slice();
+    pick.mode = state.mode;
+    paintProgress();
+    show("quiz");
+    nextFact();
+    return true;
+  }
+
+  /* ---------------- session ---------------- */
+  function start(tables, mode, list){
+    tables = tables.slice();
+    pick.tables = tables.slice();
+    pick.mode = mode;
+
+    var facts = list ? list.map(function(f){
+      return { a: f.a, b: f.b, streak: 0, misses: 0, done: false };
+    }) : buildFacts(tables, mode);
+
+    state = {
+      tables: tables,
+      mode: mode,
+      once: mode === "flash",
+      facts: facts,
+      total: facts.length,
+      mastered: 0,
+      current: null,
+      last: null,
+      buf: "",
+      locked: false,
+      hinted: false,
+      hints: 0,
+      asked: 0,
+      hits: 0,
+      slips: 0,
+      tricky: [],
+      t0: Date.now()
+    };
+
+    $("#hint-btn").style.display = state.once ? "none" : "";
+    $("#pips").style.display = state.once ? "none" : "";
+    paintProgress();
+    show("quiz");
+    saveState();
+    nextFact();
+  }
+
+  function paintProgress(){
+    $("#prog-text").textContent = state.mastered + "/" + state.total;
+    $("#prog").style.width = (state.mastered / state.total * 100) + "%";
+  }
+
+  // facts that keep being missed come back proportionally more often
+  function pickFact(){
+    var active = state.facts.filter(function(f){ return !f.done; });
+    if (!active.length) return null;
+
+    var pool = active.length > 1 ? active.filter(function(f){ return f !== state.last; }) : active;
+    var weights = pool.map(function(f){ return 1 + Math.min(f.misses || 0, 4); });
+    var total = weights.reduce(function(a, b){ return a + b; }, 0);
+
+    var r = Math.random() * total;
+    for (var i = 0; i < pool.length; i++){
+      r -= weights[i];
+      if (r <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
+
+  function nextFact(){
+    var f = pickFact();
+    if (!f){ finish(); return; }
+
+    state.current = f;
+    state.last = f;
+    state.buf = "";
+    state.locked = false;
+    state.hinted = false;
+
+    var hb = $("#hint-btn");
+    hb.disabled = false;
+    hb.style.background = "";
+
+    $("#q-a").textContent = f.a;
+    $("#q-b").textContent = f.b;
+
+    var box = $("#answer");
+    box.textContent = "";
+    box.className = "empty";
+
+    var expr = $("#expr");
+    expr.classList.remove("enter");
+    void expr.offsetWidth;
+    expr.classList.add("enter");
+
+    $("#fb-main").textContent = "";
+    $("#fb-hint").textContent = "";
+    $("#feedback").className = "feedback";
+
+    drawPips();
+  }
+
+  // a hint that teaches a route to the answer, not just the answer
+  function hintFor(a, b){
+    var prod = a * b;
+
+    var special = {
+      "7x8": "skaitmenys eina iš eilės: 5, 6, 7, 8 → 56",
+      "7x7": "septyni septynetai = 49 — 35 ir dar 14",
+      "7x6": "atsakymas į viską: 7 × 5 = 35, dar vienas septynetas → 42",
+      "7x9": "10 septynetų = 70, atimk vieną septynetą → 63",
+      "7x4": "dvigubai: 7 × 2 = 14, tad 14 + 14 → 28",
+      "7x3": "7 × 2 = 14, pridėk dar vieną septynetą → 21"
+    };
+    var k = a + "x" + b;
+    if (special[k]) return special[k];
+
+    if (b === 1) return "tiesiog vienas " + a;
+    if (b === 5) return "pusė " + a + " × 10 (" + (a * 10) + ") → " + prod;
+    if (b === 10) return a + " × 10 → " + prod;
+
+    // small multipliers: just add it up, that is what he can actually do
+    if (b === 2) return "dvigubai: " + a + " + " + a + " → " + prod;
+    if (b === 3) return a + " + " + a + " + " + a + " → " + prod;
+    if (b === 4) return "du kartus po " + (2 * a) + ": " + (2 * a) + " + " + (2 * a) + " → " + prod;
+
+    // 6 to 9: start from the 5s, which he already knows
+    var extra = b - 5;
+    return a + " × 5 = " + (a * 5) + ", dar pridėk " + extra + " × " + a +
+           " = " + (extra * a) + " → " + prod;
+  }
+
+  function drawPips(popIndex){
+    var pips = document.querySelectorAll("#pips i");
+    var n = state.current ? state.current.streak : 0;
+    Array.prototype.forEach.call(pips, function(p, i){
+      p.classList.toggle("on", i < n);
+      p.classList.remove("pop");
+      if (popIndex === i){
+        void p.offsetWidth;
+        p.classList.add("pop");
+      }
+    });
+  }
+
+  function drawBuf(){
+    var el = $("#answer");
+    el.textContent = state.buf;
+    el.classList.toggle("empty", state.buf === "");
+  }
+
+  function type(d){
+    if (!state || state.locked) return;
+    if (state.buf.length < 4) state.buf += d;
+    drawBuf();
+    tone(420 + Math.random() * 40, 0, .04, "square");
+  }
+
+  function backspace(){
+    if (!state || state.locked) return;
+    state.buf = state.buf.slice(0, -1);
+    drawBuf();
+  }
+
+  function useHint(){
+    if (!state || state.locked || state.hinted || state.once) return;
+    state.hinted = true;
+    state.hints++;
+    var hb = $("#hint-btn");
+    hb.disabled = true;
+    hb.style.background = "#f6e6c3";
+    $("#fb-hint").textContent = hintFor(state.current.a, state.current.b) + " (neįskaitoma)";
+    $("#fb-main").textContent = "";
+    $("#feedback").className = "feedback hinted";
+    tone(540, 0, .09);
+  }
+
+  function check(){
+    if (!state || state.locked) return;
+    if (state.buf === "") return;
+
+    var f = state.current;
+    var correct = f.a * f.b;
+    var good = Number(state.buf) === correct;
+
+    state.locked = true;
+    state.asked++;
+
+    var box = $("#answer");
+    var fb = $("#feedback");
+    var mainEl = $("#fb-main");
+    var hintEl = $("#fb-hint");
+    var hold;
+
+    /* ---------- flash: one shot per fact, no second chances ---------- */
+    if (state.once){
+      if (good){
+        state.hits++;
+        box.classList.add("good");
+        mainEl.textContent = "✓ " + correct;
+        hintEl.textContent = "";
+        fb.className = "feedback good";
+        sndGood();
+        burstFrom(box, 6, 110, PARTY, 24, 0.1);
+      } else {
+        f.misses++;
+        state.slips++;
+        if (state.tricky.indexOf(f) === -1) state.tricky.push(f);
+        box.classList.add("bad");
+        mainEl.textContent = "✗ " + f.a + " × " + f.b + " = " + correct;
+        hintEl.textContent = hintFor(f.a, f.b);
+        fb.className = "feedback bad";
+        sndBad();
+        burstFrom(box, 6, 110, NOPE, 28, 0.1);
+      }
+      f.done = true;
+      state.mastered++;
+      paintProgress();
+      hold = good ? HOLD.flashRight : HOLD.flashWrong;
+
+      saveState();
+      setTimeout(function(){
+        if (state.mastered >= state.total){ return finish(); }
+        nextFact();
+      }, hold);
+      return;
+    }
+
+    /* ---------- mastery modes: three in a row ---------- */
+    if (good && state.hinted){
+      box.classList.add("good");
+      mainEl.textContent = "✓ " + correct;
+      hintEl.textContent = "su užuomina — neįskaitoma. Pabandyk be jos.";
+      fb.className = "feedback hinted";
+      sndGood();
+      drawPips();
+    } else if (good){
+      f.streak++;
+      box.classList.add("good");
+      mainEl.textContent = "✓";
+      hintEl.textContent = "";
+      fb.className = "feedback good";
+      sndGood();
+
+      if (f.streak >= TARGET){
+        f.done = true;
+        state.mastered++;
+        paintProgress();
+        toast("🎉 " + f.a + " × " + f.b + " = " + correct + " — locked in!");
+        sndMastered();
+        burstFrom(box, 16, 165, PARTY, 26, 0.1);
+        burstFrom($("#prog"), 7, 70, PARTY, 20);
+      } else {
+        drawPips(f.streak - 1);
+        burstFrom(box, 7, 120, PARTY, 24, 0.1);
+      }
+    } else {
+      f.streak = 0;
+      f.misses = (f.misses || 0) + 1;
+      state.slips++;
+      if (state.tricky.indexOf(f) === -1) state.tricky.push(f);
+      box.classList.add("bad");
+      mainEl.textContent = "✗ " + f.a + " × " + f.b + " = " + correct;
+      hintEl.textContent = hintFor(f.a, f.b);
+      fb.className = "feedback bad";
+      sndBad();
+      burstFrom(box, 8, 120, NOPE, 30, 0.1);
+      drawPips();
+    }
+
+    hold = !good ? HOLD.wrong : (f.streak >= TARGET ? HOLD.mastered : HOLD.correct);
+    saveState();
+
+    setTimeout(function(){
+      if (state.mastered >= state.total){ return finish(); }
+      nextFact();
+    }, hold);
+  }
+
+  function finish(){
+    var secs = Math.round((Date.now() - state.t0) / 1000);
+    var complete = state.mastered >= state.total;
+
+    if (state.once){
+      $("#d-head").textContent = state.hits + " / " + state.total;
+      $("#d-sub").textContent = "Flash round — every fact asked once.";
+    } else {
+      $("#d-head").textContent = complete ? "All " + state.total + " learnt!" : "Stopped";
+      $("#d-sub").textContent = complete
+        ? "Every fact answered right 3 times in a row."
+        : state.mastered + " of " + state.total + " facts were solid.";
+    }
+
+    $("#d-asked").textContent = state.asked;
+    $("#d-miss").textContent = state.slips;
+    $("#d-time").textContent = secs + "s";
+
+    var review = $("#d-review");
+    review.innerHTML = "";
+    if (state.tricky.length){
+      state.tricky.forEach(function(f){
+        var li = document.createElement("li");
+        li.textContent = f.a + " × " + f.b + " = " + (f.a * f.b);
+        review.appendChild(li);
+      });
+      $("#d-review-wrap").classList.remove("hide");
+      $("#btn-missed").disabled = false;
+    } else {
+      $("#d-review-wrap").classList.add("hide");
+      $("#btn-missed").disabled = true;
+    }
+
+    if (complete) clearState();
+    show("done");
+
+    if (complete && !state.once){
+      sndMastered();
+      var card = document.querySelector("#done .card");
+      burstFrom(card, 26, 190);
+      setTimeout(function(){ burstFrom(card, 18, 230, PARTY, 30); }, 220);
+    } else if (state.once && state.hits >= Math.ceil(state.total * 0.6)){
+      var card2 = document.querySelector("#done .card");
+      burstFrom(card2, 18, 200);
+    }
+  }
+
+  function show(id){
+    ["start","quiz","done"].forEach(function(k){
+      document.getElementById(k).classList.toggle("hide", k !== id);
+    });
+  }
+
+  /* ---------------- start screen ---------------- */
+  var TRICKS = {
+    7: {
+      list: [[7,8,56],[7,7,49],[7,6,42],[7,9,63]],
+      note: "<b>56 = 7×8</b> — the digits go 5, 6, 7, 8 in order.<br>" +
+            "<b>49</b> — seven squared, “forty-niners”.<br>" +
+            "<b>42</b> — the answer to everything.<br>" +
+            "<b>63</b> — 9s rule: 70 − 7."
+    },
+    8: {
+      list: [[8,8,64],[8,7,56],[8,9,72],[8,6,48]],
+      note: "<b>64 = 8×8</b> — a chessboard has 64 squares.<br>" +
+            "<b>56 = 8×7</b> — same as 7×8, the digits go 5, 6, 7, 8.<br>" +
+            "<b>48</b> — six eights, or half of 96."
+    },
+    9: {
+      list: [[9,9,81],[9,8,72],[9,7,63],[9,6,54]],
+      note: "<b>The 9s rule:</b> multiply by 10, take one away. 9×7 = 70 − 7 = 63.<br>" +
+            "<b>Digits add to 9</b> in every answer: 5 + 4 = 9, 6 + 3 = 9."
+    },
+    6: {
+      list: [[6,6,36],[6,7,42],[6,8,48],[6,9,54]],
+      note: "<b>6×6 = 36</b> — three dozen.<br>" +
+            "<b>6×8 = 48</b> — double 6×4.<br>" +
+            "<b>6×9 = 54</b> — 60 − 6."
+    }
+  };
+
+  function savePick(){
+    try { localStorage.setItem("tt7.pick", JSON.stringify(pick)); } catch (e){}
+  }
+
+  function loadPick(){
+    try {
+      var d = JSON.parse(localStorage.getItem("tt7.pick"));
+      if (d && Array.isArray(d.tables) && d.tables.length){
+        pick = {
+          tables: d.tables.filter(function(t){ return typeof t === "number" && t >= 1 && t <= 10; }),
+          mode: d.mode || "full"
+        };
+        if (!pick.tables.length) pick = { tables: [7], mode: "full" };
+      }
+    } catch (e){}
+  }
+
+  function allSelected(){
+    return ALL_TABLES.every(function(t){ return pick.tables.indexOf(t) !== -1; });
+  }
+
+  function renderStart(){
+    $$("#chips .chip").forEach(function(c){
+      var v = c.getAttribute("data-table");
+      var on = (v === "all") ? allSelected() : pick.tables.indexOf(Number(v)) !== -1;
+      c.classList.toggle("on", on);
+    });
+
+    $("#page-title").textContent = tableLabel(pick.tables);
+
+    $("#m-full").textContent  = factCount(pick.tables, "full")  + " facts · 3 right in a row each";
+    $("#m-short").textContent = factCount(pick.tables, "short") + " hard facts · 3 right in a row each";
+    $("#m-flash").textContent = factCount(pick.tables, "flash") + " results · each fact once · score at the end";
+
+    if (pick.tables.length > 1){
+      var sorted = pick.tables.slice().sort(function(a, b){ return a - b; });
+      $("#page-sub").textContent = "Mixed facts from tables " + sorted.join(", ") + ".";
+    } else {
+      $("#page-sub").textContent = "Pick a mode and go.";
+    }
+
+    // tricks only make sense for a single table we have notes for
+    var tr = (pick.tables.length === 1) ? TRICKS[pick.tables[0]] : null;
+    $("#tricks-box").classList.toggle("hide", !tr);
+    if (tr){
+      $("#tricks-list").innerHTML = tr.list.map(function(r){
+        return "<li><span>" + r[0] + " × " + r[1] + "</span><b>" + r[2] + "</b></li>";
+      }).join("");
+      $("#tricks-note").innerHTML = tr.note;
+    }
+  }
+
+  $$("#chips .chip").forEach(function(c){
+    c.addEventListener("click", function(){
+      var v = c.getAttribute("data-table");
+
+      if (v === "all"){
+        pick.tables = allSelected() ? [7] : ALL_TABLES.slice();
+        savePick();
+        renderStart();
+        return;
+      }
+
+      var n = Number(v);
+      var i = pick.tables.indexOf(n);
+
+      if (i === -1){
+        pick.tables.push(n);
+      } else if (pick.tables.length > 1){
+        pick.tables.splice(i, 1);
+      }
+      // never let the last one be switched off
+      pick.tables.sort(function(a, b){ return a - b; });
+      savePick();
+      renderStart();
+    });
+  });
+
+  $$(".mode").forEach(function(b){
+    b.addEventListener("click", function(){
+      start(pick.tables, b.getAttribute("data-mode"));
+    });
+  });
+
+  /* ---------------- quiz events ---------------- */
+  $("#btn-again").addEventListener("click", function(){ start(state.tables, state.mode); });
+  $("#btn-missed").addEventListener("click", function(){
+    if (state.tricky.length) start(state.tables, state.mode, state.tricky);
+  });
+  $("#btn-home").addEventListener("click", function(){ show("start"); renderStart(); });
+  $("#btn-quit").addEventListener("click", function(e){ e.preventDefault(); finish(); });
+  $("#btn-reset").addEventListener("click", function(e){
+    e.preventDefault();
+    if (!confirm("Start over? All progress will be lost.")) return;
+    clearState();
+    start(pick.tables, pick.mode);
+  });
+
+  $("#sound").addEventListener("click", function(){
+    soundOn = !soundOn;
+    this.textContent = soundOn ? "🔊" : "🔇";
+    if (soundOn) tone(660, 0, .1);
+  });
+
+  $("#hint-btn").addEventListener("click", useHint);
+
+  document.addEventListener("keydown", function(e){
+    if (document.getElementById("quiz").classList.contains("hide")) return;
+    if (e.key.length === 1 && e.key >= "0" && e.key <= "9"){ e.preventDefault(); type(e.key); return; }
+    if (e.key === "Backspace"){ e.preventDefault(); backspace(); return; }
+    if (e.key === "Enter"){ e.preventDefault(); check(); }
+  });
+
+  $$(".pad button").forEach(function(b){
+    b.addEventListener("click", function(){
+      var k = b.getAttribute("data-key");
+      if (k === "ok"){ check(); return; }
+      if (k === "back"){ backspace(); return; }
+      type(k);
+    });
+  });
+
+  /* ---------------- printable worksheet ---------------- */
+  function buildWorksheet(){
+    var tables = pick.tables.slice().sort(function(a, b){ return a - b; });
+    var pool = [];
+
+    tables.forEach(function(t){
+      ALL_MULTS.forEach(function(m){ pool.push([t, m]); });
+    });
+    // one table: run it three times so every fact appears three times
+    if (tables.length === 1){ pool = pool.concat(pool, pool); }
+
+    var facts = shuffle(pool).slice(0, 30);
+
+    $("#ws-title").textContent = tables.length === 1
+      ? "The " + tables[0] + " times table — practice sheet"
+      : "Multiplication (" + tables.join(", ") + ") — practice sheet";
+
+    var grid = $("#ws-grid");
+    var key = $("#ws-key");
+    grid.innerHTML = "";
+    key.innerHTML = "";
+
+    facts.forEach(function(f){
+      var d = document.createElement("div");
+      d.textContent = f[0] + " × " + f[1] + " =";
+      grid.appendChild(d);
+    });
+
+    facts.slice()
+      .sort(function(x, y){ return (x[0] * x[1]) - (y[0] * y[1]); })
+      .forEach(function(f){
+        var d = document.createElement("div");
+        d.textContent = f[0] + " × " + f[1] + " = " + (f[0] * f[1]);
+        key.appendChild(d);
+      });
+
+    var label = document.createElement("p");
+    label.className = "meta";
+    label.style.marginTop = "6mm";
+    label.textContent = "Answer key";
+    key.parentNode.insertBefore(label, key);
+  }
+
+  $("#btn-print").addEventListener("click", function(e){
+    e.preventDefault();
+    buildWorksheet();
+    window.print();
+  });
+
+  /* ---------------- boot ---------------- */
+  loadPick();
+  renderStart();
+
+  if (!restoreState()){
+    var wanted = (location.search.match(/[?&]start=(\w+)/) || [])[1];
+    if (wanted === "sevens" || wanted === "full"){ start([7], "full"); }
+    else if (wanted === "short"){ start([7], "short"); }
+    else if (wanted === "flash"){ start([7], "flash"); }
+    else if (wanted === "mixed" || wanted === "all"){ start(ALL_TABLES, "full"); }
+  }
+})();
+</script>
+</body>
+</html>
